@@ -2713,7 +2713,62 @@
       cursor: pointer;
     }
   </style>
-<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
+<script>
+  (function() {
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxmb4_UBgB97T35DRl0qisKPbeaXL30IwvHmB75KKn4V6ZI3p2T1cGeepal2JNLWKTq/exec';
+
+    // Hanya aktif jika dibuka di luar Google Apps Script (misalnya GitHub Pages)
+    if (window.google && window.google.script && window.google.script.run) return;
+
+    function createRunner(successHandler, failureHandler, userObject) {
+      return new Proxy({}, {
+        get: function(target, prop) {
+          if (prop === 'withSuccessHandler') {
+            return function(fn) { return createRunner(fn, failureHandler, userObject); };
+          }
+          if (prop === 'withFailureHandler') {
+            return function(fn) { return createRunner(successHandler, fn, userObject); };
+          }
+          if (prop === 'withUserObject') {
+            return function(obj) { return createRunner(successHandler, failureHandler, obj); };
+          }
+          if (prop === 'then') return undefined;
+
+          return function() {
+            const args = Array.prototype.slice.call(arguments);
+            fetch(GAS_API_URL, {
+              method: 'POST',
+              redirect: 'follow',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ fn: String(prop), args: args })
+            })
+            .then(function(res) {
+              if (!res.ok) throw new Error('HTTP Error ' + res.status);
+              return res.json();
+            })
+            .then(function(data) {
+              if (data && data.ok) {
+                if (typeof successHandler === 'function') successHandler(data.result, userObject);
+              } else {
+                const err = new Error((data && data.error) ? data.error : 'Terjadi kesalahan di server Apps Script.');
+                if (typeof failureHandler === 'function') failureHandler(err, userObject);
+                else console.error('GAS API Error [' + String(prop) + ']:', err);
+              }
+            })
+            .catch(function(err) {
+              if (typeof failureHandler === 'function') failureHandler(err, userObject);
+              else console.error('Fetch Error [' + String(prop) + ']:', err);
+            });
+          };
+        }
+      });
+    }
+
+    window.google = window.google || {};
+    window.google.script = window.google.script || {};
+    window.google.script.run = createRunner(null, null, undefined);
+  })();
+</script></head>
 <body>
 
 <noscript>
